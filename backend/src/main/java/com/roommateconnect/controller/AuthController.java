@@ -1,5 +1,6 @@
 package com.roommateconnect.controller;
 
+import com.roommateconnect.dto.AddRoleRequest;
 import com.roommateconnect.dto.ApiResponse;
 import com.roommateconnect.dto.AuthResponse;
 import com.roommateconnect.dto.LoginRequest;
@@ -68,6 +69,14 @@ public class AuthController {
         emailVerificationService.resend(request.email());
         return ResponseEntity.ok(ApiResponse.<Void>success(
                 "If the account exists and is not verified, a new link has been sent", null));
+    }
+
+    @PostMapping("/roles")
+    public ResponseEntity<ApiResponse<UserResponse>> addRole(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody AddRoleRequest request) {
+        Long userId = Long.valueOf(jwt.getSubject());
+        return ResponseEntity.ok(ApiResponse.success("Role added", authService.addRole(userId, request.role())));
     }
 
     @GetMapping("/me")

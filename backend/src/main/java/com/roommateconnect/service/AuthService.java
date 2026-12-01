@@ -77,7 +77,7 @@ public class AuthService {
             throw new UnauthorizedException("Invalid email or password");
         }
 
-       if (user.getAccountStatus() == AccountStatus.SUSPENDED) {
+        if (user.getAccountStatus() == AccountStatus.SUSPENDED) {
             throw new ForbiddenException("This account is suspended");
         }
 
@@ -108,6 +108,29 @@ public class AuthService {
 
         if (user.getAccountStatus() == AccountStatus.SUSPENDED) {
             throw new ForbiddenException("This account is suspended");
+        }
+
+        return UserResponse.from(user);
+    }
+
+    @Transactional
+    public UserResponse addRole(Long userId, Role role) {
+        if (role == Role.ADMIN) {
+            throw new BadRequestException("This role cannot be added");
+        }
+
+        User user = userRepository.findByIdWithRoles(userId)
+                .orElseThrow(() -> new UnauthorizedException("User no longer exists"));
+        if (user.getAccountStatus() == AccountStatus.SUSPENDED) {
+            throw new ForbiddenException("This account is suspended");
+        }
+
+        user.addRole(role);
+
+        try {
+            userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Roles were changed at the same moment. Please try again");
         }
 
         return UserResponse.from(user);
