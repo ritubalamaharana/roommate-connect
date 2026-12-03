@@ -1,5 +1,6 @@
 package com.roommateconnect.service;
 
+import com.roommateconnect.dto.AvailabilityRequest;
 import com.roommateconnect.dto.PropertyRequest;
 import com.roommateconnect.dto.PropertyResponse;
 import com.roommateconnect.dto.RoomRequest;
@@ -20,6 +21,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -40,12 +43,7 @@ public class PropertyService {
         Property property = new Property();
         property.setOwner(user);
         applyFields(property, request);
-
-        if (request.rooms() != null) {
-            for (RoomRequest roomRequest : request.rooms()) {
-                property.addRoom(buildRoom(roomRequest));
-            }
-        }
+        replaceRooms(property, request);
 
         propertyRepository.save(property);
         return PropertyResponse.from(property, true);
@@ -75,7 +73,58 @@ public class PropertyService {
                 .toList();
     }
 
-   private void requireListingRights(User user) {
+    @Transactional
+    public PropertyResponse updateProperty(Long userId, Long propertyId, PropertyRequest request) {
+        activeUserService.loadActiveUser(userId);
+        Property property = loadOwnedProperty(userId, propertyId);
+        validateBusinessRules(request);
+
+        applyFields(property, request);
+        replaceRooms(property, request);
+
+        if (property.getVerificationStatus() == VerificationStatus.VERIFIED) {
+            property.setVerificationStatus(VerificationStatus.UNVERIFIED);
+        }
+
+        property.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+
+        propertyRepository.saveAndFlush(property);
+        return PropertyResponse.from(property, true);
+    }
+
+    @Transactional
+    public void deleteProperty(Long userId, Long propertyId) {
+        activeUserService.loadActiveUser(userId);
+        Property property = loadOwnedProperty(userId, propertyId);
+
+        property.setDeletedAt(LocalDateTime.now(ZoneOffset.UTC));
+        propertyRepository.saveAndFlush(property);
+    }
+
+    @Transactional
+    public PropertyResponse updateAvailability(Long userId, Long propertyId, AvailabilityRequest request) {
+        activeUserService.loadActiveUser(userId);
+        Property property = loadOwnedProperty(userId, propertyId);
+
+        property.setAvailabilityStatus(request.availabilityStatus());
+        propertyRepository.saveAndFlush(property);
+        return PropertyResponse.from(property, true);
+    }
+
+    private Property loadOwnedProperty(Long userId, Long propertyId) {
+        Property property = propertyRepository.findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
+
+        if (!property.getOwner().getId().equals(userId)) {
+            if (visibleToOthers(property)) {
+                throw new ForbiddenException("You can only change your own listings");
+            }
+            throw new NotFoundException(NOT_FOUND_MESSAGE);
+        }
+        return property;
+    }
+
+    private void requireListingRights(User user) {
         boolean allowedRole = user.getRoles().stream()
                 .map(UserRole::getRole)
                 .anyMatch(role -> role == Role.OWNER || role == Role.TENANT);
@@ -129,6 +178,15 @@ public class PropertyService {
         property.getAmenities().clear();
         if (request.amenities() != null) {
             property.getAmenities().addAll(request.amenities());
+        }
+    }
+
+    private void replaceRooms(Property property, PropertyRequest request) {
+        property.getRooms().clear();
+        if (request.rooms() != null) {
+            for (RoomRequest roomRequest : request.rooms()) {
+                property.addRoom(buildRoom(roomRequest));
+            }
         }
     }
 
