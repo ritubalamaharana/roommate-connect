@@ -1,3 +1,6 @@
 spring.datasource.password=YourStrongPassword123
 spring.jpa.show-sql=true
 app.jwt.secret=replace-with-a-long-random-string-at-least-32-characters
+app.cloudinary.cloud-name=your-cloud-name
+app.cloudinary.api-key=your-api-key
+app.cloudinary.api-secret=your-api-secret
