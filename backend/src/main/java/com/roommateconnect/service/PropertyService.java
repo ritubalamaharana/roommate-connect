@@ -111,7 +111,7 @@ public class PropertyService {
         return PropertyResponse.from(property, true);
     }
 
-    private Property loadOwnedProperty(Long userId, Long propertyId) {
+    Property loadOwnedProperty(Long userId, Long propertyId) {
         Property property = propertyRepository.findByIdAndDeletedAtIsNull(propertyId)
                 .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
 
