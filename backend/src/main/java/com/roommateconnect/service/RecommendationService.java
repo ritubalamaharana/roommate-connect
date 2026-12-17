@@ -14,6 +14,7 @@ import com.roommateconnect.entity.User;
 import com.roommateconnect.entity.UserProfile;
 import com.roommateconnect.exception.BadRequestException;
 import com.roommateconnect.exception.NotFoundException;
+import com.roommateconnect.repository.ConnectionRequestRepository;
 import com.roommateconnect.repository.NearbyLocalityRepository;
 import com.roommateconnect.repository.RoommatePreferenceRepository;
 import com.roommateconnect.repository.UserBlockRepository;
@@ -45,6 +46,7 @@ public class RecommendationService {
     private final RoommatePreferenceRepository preferenceRepository;
     private final NearbyLocalityRepository nearbyRepository;
     private final UserBlockRepository blockRepository;
+    private final ConnectionRequestRepository connectionRepository;
     private final MatchingService matchingService;
 
     private record Scored(UserProfile profile, MatchResult result) {
@@ -68,6 +70,7 @@ public class RecommendationService {
         MatchProfile me = MatchProfile.from(mine, preferenceRepository.findByUserId(userId).orElse(null));
         Set<String> nearby = nearbyPairs(mine.getPreferredCity());
         Set<Long> blocked = blockedWith(userId);
+        blocked.addAll(connectionRepository.findRelatedUserIds(userId));
         String cityFilter = blankToNull(city);
 
         List<UserProfile> candidates = profileRepository

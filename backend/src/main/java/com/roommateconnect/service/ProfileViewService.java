@@ -7,6 +7,7 @@ import com.roommateconnect.entity.ProfileVisibility;
 import com.roommateconnect.entity.User;
 import com.roommateconnect.entity.UserProfile;
 import com.roommateconnect.exception.NotFoundException;
+import com.roommateconnect.repository.ConnectionRequestRepository;
 import com.roommateconnect.repository.RoommatePreferenceRepository;
 import com.roommateconnect.repository.UserProfileRepository;
 import com.roommateconnect.repository.UserRepository;
@@ -24,6 +25,7 @@ public class ProfileViewService {
     private final UserRepository userRepository;
     private final UserProfileRepository profileRepository;
     private final RoommatePreferenceRepository preferenceRepository;
+    private final ConnectionRequestRepository connectionRepository;
 
     @Transactional(readOnly = true)
     public PublicProfileResponse viewProfile(Long viewerId, Long targetUserId) {
@@ -37,7 +39,7 @@ public class ProfileViewService {
                 .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
 
         boolean isOwner = viewerId.equals(targetUserId);
-        if (!isOwner && !visibleToOtherMembers(profile)) {
+        if (!isOwner && !canView(profile, viewerId, targetUserId)) {
             throw new NotFoundException(NOT_FOUND_MESSAGE);
         }
 
@@ -48,7 +50,11 @@ public class ProfileViewService {
         return PublicProfileResponse.from(target, profile, preferences);
     }
 
-    private boolean visibleToOtherMembers(UserProfile profile) {
-        return profile.getProfileVisibility() == ProfileVisibility.MEMBERS;
+    private boolean canView(UserProfile profile, Long viewerId, Long targetUserId) {
+        return switch (profile.getProfileVisibility()) {
+            case MEMBERS -> true;
+            case CONNECTIONS_ONLY -> connectionRepository.countAcceptedBetween(viewerId, targetUserId) > 0;
+            case HIDDEN -> false;
+        };
     }
 }

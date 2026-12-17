@@ -1,0 +1,13 @@
+package com.roommateconnect.entity;
+
+public enum NotificationType {
+    NEW_MATCH,
+    CONNECTION_REQUEST,
+    CONNECTION_ACCEPTED,
+    MESSAGE,
+    GROUP_INVITATION,
+    GROUP_INVITATION_ACCEPTED,
+    PROPERTY_AVAILABILITY,
+    VISIT_REQUEST,
+    VISIT_UPDATE
+}
