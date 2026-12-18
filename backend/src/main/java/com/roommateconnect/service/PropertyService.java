@@ -138,7 +138,7 @@ public class PropertyService {
         }
     }
 
-    private boolean visibleToOthers(Property property) {
+    boolean visibleToOthers(Property property) {
         boolean ownerActive = property.getOwner().getAccountStatus() == AccountStatus.ACTIVE;
         boolean shownStatus = property.getAvailabilityStatus() == AvailabilityStatus.AVAILABLE
                 || property.getAvailabilityStatus() == AvailabilityStatus.FILLED;
