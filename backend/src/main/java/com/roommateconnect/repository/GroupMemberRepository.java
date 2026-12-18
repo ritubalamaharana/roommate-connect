@@ -33,4 +33,11 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
             group by m.group.id
             """)
     List<Object[]> countActiveByGroupIds(@Param("groupIds") Collection<Long> groupIds);
+
+    @Query("""
+            select m.group.id from GroupMember m
+            where m.user.id = :userId
+              and m.membershipStatus = com.roommateconnect.entity.MembershipStatus.ACTIVE
+            """)
+    List<Long> findActiveGroupIds(@Param("userId") Long userId);
 }

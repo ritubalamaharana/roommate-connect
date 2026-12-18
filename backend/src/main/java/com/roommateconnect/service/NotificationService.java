@@ -75,4 +75,13 @@ public class NotificationService {
         activeUserService.loadActiveUser(userId);
         return notificationRepository.markAllSeen(userId);
     }
+
+    @Transactional
+    public void createMessageNotificationIfNone(Long userId, Long conversationId, String title, String message) {
+        if (notificationRepository.existsByUserIdAndTypeAndRelatedIdAndSeenFalse(
+                userId, NotificationType.MESSAGE, conversationId)) {
+            return;
+        }
+        create(userId, NotificationType.MESSAGE, title, message, conversationId);
+    }
 }
