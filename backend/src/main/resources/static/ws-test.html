@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>WebSocket test (development only)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+    <style>
+        body { font-family: sans-serif; max-width: 760px; margin: 20px auto; }
+        input { padding: 4px; }
+        pre { background: #f3f3f3; padding: 10px; height: 280px; overflow: auto; }
+    </style>
+</head>
+<body>
+<h3>RoomMate Connect: WebSocket test page (delete before deployment)</h3>
+<p>Access token: <input id="token" size="70"></p>
+<p><button onclick="connect()">Connect</button> <button onclick="disconnect()">Disconnect</button></p>
+<p>Conversation id: <input id="conv" size="6">
+    <button onclick="subscribeConversation()">Subscribe to chat</button></p>
+<p>Message: <input id="msg" size="50"> <button onclick="sendMessage()">Send</button></p>
+<pre id="log"></pre>
+
+<script>
+    let client = null;
+    const log = (text) => { document.getElementById('log').textContent += text + "\n"; };
+
+    function connect() {
+        client = new StompJs.Client({
+            brokerURL: 'ws://' + location.host + '/ws',
+            connectHeaders: { Authorization: 'Bearer ' + document.getElementById('token').value.trim() },
+            reconnectDelay: 0,
+            onConnect: () => {
+                log('CONNECTED');
+                client.subscribe('/user/queue/notifications', (m) => log('NOTIFICATION: ' + m.body));
+                client.subscribe('/user/queue/errors', (m) => log('ERROR FROM SERVER: ' + m.body));
+            },
+            onStompError: (frame) => log('STOMP ERROR: ' + (frame.headers['message'] || frame.body)),
+            onWebSocketClose: () => log('Connection closed'),
+        });
+        client.activate();
+    }
+
+    function disconnect() { if (client) { client.deactivate(); } }
+
+    function subscribeConversation() {
+        const id = document.getElementById('conv').value.trim();
+        client.subscribe('/topic/conversations/' + id, (m) => log('MESSAGE: ' + m.body));
+        log('Subscribed to conversation ' + id);
+    }
+
+    function sendMessage() {
+        const id = document.getElementById('conv').value.trim();
+        client.publish({
+            destination: '/app/chat.send',
+            headers: { conversationId: id },
+            body: document.getElementById('msg').value,
+        });
+    }
+</script>
+</body>
+</html>

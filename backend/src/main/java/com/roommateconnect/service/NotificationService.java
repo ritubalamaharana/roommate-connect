@@ -23,6 +23,7 @@ public class NotificationService {
     private final ActiveUserService activeUserService;
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
+    private final RealtimeService realtimeService;
 
     @Transactional
     public void create(Long userId, NotificationType type, String title, String message, Long relatedId) {
@@ -33,6 +34,17 @@ public class NotificationService {
         notification.setMessage(message);
         notification.setRelatedId(relatedId);
         notificationRepository.save(notification);
+
+        realtimeService.pushNotification(userId, NotificationResponse.from(notification));
+    }
+
+    @Transactional
+    public void createMessageNotificationIfNone(Long userId, Long conversationId, String title, String message) {
+        if (notificationRepository.existsByUserIdAndTypeAndRelatedIdAndSeenFalse(
+                userId, NotificationType.MESSAGE, conversationId)) {
+            return;
+        }
+        create(userId, NotificationType.MESSAGE, title, message, conversationId);
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +75,6 @@ public class NotificationService {
     @Transactional
     public NotificationResponse markRead(Long userId, Long notificationId) {
         activeUserService.loadActiveUser(userId);
-        // Someone else's notification gets the same 404 as a missing one
         Notification notification = notificationRepository.findByIdAndUserId(notificationId, userId)
                 .orElseThrow(() -> new NotFoundException("Notification not found"));
         notification.setSeen(true);
@@ -74,14 +85,5 @@ public class NotificationService {
     public int markAllRead(Long userId) {
         activeUserService.loadActiveUser(userId);
         return notificationRepository.markAllSeen(userId);
-    }
-
-    @Transactional
-    public void createMessageNotificationIfNone(Long userId, Long conversationId, String title, String message) {
-        if (notificationRepository.existsByUserIdAndTypeAndRelatedIdAndSeenFalse(
-                userId, NotificationType.MESSAGE, conversationId)) {
-            return;
-        }
-        create(userId, NotificationType.MESSAGE, title, message, conversationId);
     }
 }

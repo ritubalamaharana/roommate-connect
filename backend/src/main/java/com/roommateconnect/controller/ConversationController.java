@@ -6,6 +6,7 @@ import com.roommateconnect.dto.MessageResponse;
 import com.roommateconnect.dto.SendMessageRequest;
 import com.roommateconnect.dto.StartConversationRequest;
 import com.roommateconnect.service.MessagingService;
+import com.roommateconnect.service.RealtimeChatService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,7 @@ import java.util.List;
 public class ConversationController {
 
     private final MessagingService messagingService;
+    private final RealtimeChatService chatService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<ConversationResponse>> start(
@@ -61,7 +63,7 @@ public class ConversationController {
             @Valid @RequestBody SendMessageRequest request) {
         Long userId = Long.valueOf(jwt.getSubject());
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Message sent", messagingService.send(userId, id, request.content())));
+                .body(ApiResponse.success("Message sent", chatService.send(userId, id, request.content())));
     }
 
     @PatchMapping("/{id}/read")
