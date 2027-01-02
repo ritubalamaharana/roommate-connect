@@ -163,6 +163,7 @@ public class MessagingService {
     @Transactional
     public MessageResponse send(Long userId, Long conversationId, String rawContent) {
         User me = activeUserService.loadActiveUser(userId);
+        activeUserService.requireVerified(me);
         Access access = requireAccess(conversationId, me, true);
         Conversation conversation = access.conversation();
 

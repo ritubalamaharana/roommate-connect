@@ -22,4 +22,10 @@ public class ActiveUserService {
         }
         return user;
     }
+
+    public void requireVerified(User user) {
+        if (!user.isEmailVerified()) {
+            throw new ForbiddenException("Verify your email first. You can send the link again from Settings.");
+        }
+    }
 }

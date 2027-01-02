@@ -150,6 +150,7 @@ public class GroupService {
     @Transactional
     public InvitationResponse invite(Long userId, Long groupId, Long receiverId) {
         User me = activeUserService.loadActiveUser(userId);
+        activeUserService.requireVerified(me);
         RoommateGroup group = findGroup(groupId);
         requireCreator(group, userId);
 

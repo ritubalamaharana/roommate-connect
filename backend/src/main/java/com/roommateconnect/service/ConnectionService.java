@@ -41,6 +41,7 @@ public class ConnectionService {
     @Transactional
     public ConnectionResponse send(Long userId, Long targetId) {
         User me = activeUserService.loadActiveUser(userId);
+        activeUserService.requireVerified(me);
         if (userId.equals(targetId)) {
             throw new BadRequestException("You cannot send a request to yourself");
         }
