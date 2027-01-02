@@ -1,22 +1,23 @@
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
-const ACCESS = "roommate_access";
-const REFRESH = "roommate_refresh";
+let accessToken = null;
 
-export function saveTokens({ accessToken, refreshToken }) {
-  localStorage.setItem(ACCESS, accessToken);
-  localStorage.setItem(REFRESH, refreshToken);
+localStorage.removeItem("roommate_access");
+localStorage.removeItem("roommate_refresh");
+
+export function saveTokens(data) {
+  accessToken = data.accessToken;
   localStorage.setItem("roommate_session", "1");
 }
 
 export function clearSession() {
-  [ACCESS, REFRESH, "roommate_session"].forEach((k) => localStorage.removeItem(k));
+  accessToken = null;
+  localStorage.removeItem("roommate_session");
 }
 
 async function send(path, { method = "GET", body } = {}) {
   const headers = {};
-  const token = localStorage.getItem(ACCESS); 
-    if (token && !/^\/auth\/(login|register|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)$/.test(path)) {
-    headers.Authorization = `Bearer ${token}`;
+  if (accessToken && !/^\/auth\/(login|register|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)$/.test(path)) {
+    headers.Authorization = `Bearer ${accessToken}`;
   }
   const isForm = body instanceof FormData;
   if (body && !isForm) headers["Content-Type"] = "application/json";
@@ -25,6 +26,7 @@ async function send(path, { method = "GET", body } = {}) {
     return await fetch(BASE + path, {
       method,
       headers,
+      credentials: "include",
       body: isForm ? body : body && JSON.stringify(body),
     });
   } catch {
@@ -32,16 +34,17 @@ async function send(path, { method = "GET", body } = {}) {
   }
 }
 
-let refreshing = null; 
+let refreshing = null;
 
 function refreshTokens() {
   refreshing ??= (async () => {
-    const refreshToken = localStorage.getItem(REFRESH);
-    if (!refreshToken) return false;
-    const res = await send("/auth/refresh", { method: "POST", body: { refreshToken } });
-    if (!res.ok) return false;
-    saveTokens((await res.json()).data);
-    return true;
+    const run = async () => {
+      const res = await send("/auth/refresh", { method: "POST" });
+      if (!res.ok) return false;
+      saveTokens((await res.json()).data);
+      return true;
+    };
+    return navigator.locks ? navigator.locks.request("roommate-refresh", run) : run();
   })().finally(() => {
     refreshing = null;
   });
@@ -49,6 +52,10 @@ function refreshTokens() {
 }
 
 export async function api(path, options) {
+  if (!accessToken && !path.startsWith("/auth/") && localStorage.getItem("roommate_session")) {
+    await refreshTokens();
+  }
+
   let res = await send(path, options);
 
   if (res.status === 401 && !path.startsWith("/auth/login")) {

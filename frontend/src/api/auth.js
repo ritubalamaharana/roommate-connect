@@ -10,9 +10,6 @@ export async function login(email, password) {
 }
 
 export async function logout() {
-  const refreshToken = localStorage.getItem("roommate_refresh");
   clearSession();
-  if (refreshToken) {
-    await api("/auth/logout", { method: "POST", body: { refreshToken } }).catch(() => {});
-  }
+  await api("/auth/logout", { method: "POST" }).catch(() => {});
 }
