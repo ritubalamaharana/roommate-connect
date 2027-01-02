@@ -17,6 +17,7 @@ import com.roommateconnect.exception.BadRequestException;
 import com.roommateconnect.exception.ForbiddenException;
 import com.roommateconnect.exception.NotFoundException;
 import com.roommateconnect.repository.PropertyRepository;
+import com.roommateconnect.repository.UserBlockRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ public class PropertyService {
 
     private final ActiveUserService activeUserService;
     private final PropertyRepository propertyRepository;
+    private final UserBlockRepository blockRepository;
 
     @Transactional
     public PropertyResponse createProperty(Long userId, PropertyRequest request) {
@@ -57,7 +59,7 @@ public class PropertyService {
                 .orElseThrow(() -> new NotFoundException(NOT_FOUND_MESSAGE));
 
         boolean isOwner = property.getOwner().getId().equals(viewerId);
-        if (!isOwner && !visibleToOthers(property)) {
+        if (!canView(viewerId, property)) {
             throw new NotFoundException(NOT_FOUND_MESSAGE);
         }
 
@@ -136,6 +138,19 @@ public class PropertyService {
         if (!user.isEmailVerified()) {
             throw new ForbiddenException("Verify your email before publishing a listing");
         }
+    }
+
+    public boolean canView(Long viewerId, Property property) {
+        if (property.getDeletedAt() != null) {
+            return false;
+        }
+        Long ownerId = property.getOwner().getId();
+        if (ownerId.equals(viewerId)) {
+            return true;
+        }
+        return visibleToOthers(property)
+                && !blockRepository.existsByBlockerIdAndBlockedId(viewerId, ownerId)
+                && !blockRepository.existsByBlockerIdAndBlockedId(ownerId, viewerId);
     }
 
     boolean visibleToOthers(Property property) {

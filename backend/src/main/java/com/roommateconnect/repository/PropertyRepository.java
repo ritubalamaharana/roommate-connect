@@ -26,6 +26,10 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
               and p.availabilityStatus = com.roommateconnect.entity.AvailabilityStatus.AVAILABLE
               and p.verificationStatus <> com.roommateconnect.entity.VerificationStatus.REJECTED
               and p.owner.accountStatus = com.roommateconnect.entity.AccountStatus.ACTIVE
+              and (:viewerId is null or not exists (
+                    select 1 from UserBlock b
+                    where (b.blocker.id = :viewerId and b.blocked = p.owner)
+                       or (b.blocked.id = :viewerId and b.blocker = p.owner)))
               and (:city is null or p.city = :city)
               and (:locality is null or p.locality = :locality)
               and (:propertyType is null or p.propertyType = :propertyType)
@@ -44,7 +48,8 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
                     select count(distinct am) from Property p2 join p2.amenities am
                     where p2.id = p.id and am in :amenities) = :amenityCount)
             """)
-    Page<Property> search(@Param("city") String city,
+    Page<Property> search(@Param("viewerId") Long viewerId,
+                          @Param("city") String city,
                           @Param("locality") String locality,
                           @Param("propertyType") PropertyType propertyType,
                           @Param("availableBy") LocalDate availableBy,

@@ -6,6 +6,8 @@ import com.roommateconnect.entity.SavedProperty;
 import com.roommateconnect.exception.NotFoundException;
 import com.roommateconnect.repository.PropertyRepository;
 import com.roommateconnect.repository.SavedPropertyRepository;
+import com.roommateconnect.service.ActiveUserService;
+import com.roommateconnect.service.PropertyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,12 +24,17 @@ public class SavedPropertyController {
 
     private final SavedPropertyRepository saved;
     private final PropertyRepository properties;
+    private final PropertyService propertyService;
+    private final ActiveUserService activeUserService;
 
     @GetMapping
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<PropertySummary>>> list(@AuthenticationPrincipal Jwt jwt) {
-        List<PropertySummary> items = saved.findByUserIdOrderByIdDesc(Long.valueOf(jwt.getSubject())).stream()
+        Long userId = Long.valueOf(jwt.getSubject());
+        activeUserService.loadActiveUser(userId);
+        List<PropertySummary> items = saved.findByUserIdOrderByIdDesc(userId).stream()
                 .flatMap(s -> properties.findById(s.getPropertyId()).stream())
+                .filter(p -> propertyService.canView(userId, p))
                 .map(p -> PropertySummary.from(p, 0, List.of()))
                 .toList();
         return ResponseEntity.ok(ApiResponse.success("Saved homes", items));
@@ -38,7 +45,8 @@ public class SavedPropertyController {
     public ResponseEntity<ApiResponse<Void>> save(@AuthenticationPrincipal Jwt jwt,
                                                   @PathVariable Long propertyId) {
         Long userId = Long.valueOf(jwt.getSubject());
-        if (!properties.existsById(propertyId)) {
+        activeUserService.loadActiveUser(userId);
+        if (properties.findById(propertyId).filter(p -> propertyService.canView(userId, p)).isEmpty()) {
             throw new NotFoundException("Property not found");
         }
         if (saved.findByUserIdAndPropertyId(userId, propertyId).isEmpty()) {

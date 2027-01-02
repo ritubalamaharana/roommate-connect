@@ -63,7 +63,7 @@ public class PropertySearchService {
                 : PageRequest.of(f.page(), f.size(), sortFor(f.sort()));
 
         Page<Property> result = propertyRepository.search(
-                blankToNull(f.city()), blankToNull(f.locality()), f.propertyType(), f.availableBy(),
+                userId, blankToNull(f.city()), blankToNull(f.locality()), f.propertyType(), f.availableBy(),
                 f.minRent(), f.maxRent(), amenityParam, amenityCount, pageable);
 
         List<Scored> scored = result.getContent().stream().map(p -> score(p, profile)).toList();
