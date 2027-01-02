@@ -12,6 +12,7 @@ export default function OwnerDashboard() {
   const tab = useSearchParams()[0].get("tab") || "overview";
   const listings = useLoad("/properties/my-listings");
   const visits = useLoad("/visits/my-requests?role=OWNER");
+  const blocks = useLoad("/blocks");
   const [modal, setModal] = useState(false);
   const [menuId, setMenuId] = useState(null);
   const [form, setForm] = useState(empty);
@@ -30,6 +31,14 @@ export default function OwnerDashboard() {
     { label: "Visit requests", value: requests.length, note: `${pending} need a response`, icon: CalendarDays },
     { label: "Verified listings", value: homes.filter((l) => l.verificationStatus === "VERIFIED").length, note: "Approved by admin", icon: Check },
   ];
+
+  const blockedIds = new Set((blocks.data ?? []).map((u) => u.id));
+
+  const toggleBlock = ({ id, fullName }) => {
+    if (blockedIds.has(id)) return blocks.act(`/blocks/${id}`, "DELETE");
+    if (window.confirm(`Block ${fullName}? They will not see your listings, message you or request visits.`))
+      blocks.act(`/blocks/${id}`, "POST");
+  };
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -91,7 +100,9 @@ export default function OwnerDashboard() {
         </button>
       </div>
 
-      {(listings.error || visits.error) && <div className="st-error">{listings.error || visits.error}</div>}
+      {(listings.error || visits.error || blocks.error) && (
+        <div className="st-error">{listings.error || visits.error || blocks.error}</div>
+      )}
 
       {tab === "overview" && <div className="st-stats">
         {stats.map(({ label, value, note, icon: Icon }) => (
@@ -166,12 +177,19 @@ export default function OwnerDashboard() {
               <div>
                 <strong>{v.requester.fullName}: {v.property.title}</strong>
                 <small>{new Date(v.proposedDateTime).toLocaleString("en-IN")} · {nice(v.status)}</small>
-                {v.status === "PENDING" && (
-                  <div className="st-actions">
-                    <button type="button" className="st-approve" onClick={() => visits.act(`/visits/${v.id}/accept`, "PATCH")}>Accept</button>
-                    <button type="button" className="st-reject" onClick={() => visits.act(`/visits/${v.id}/reject`, "PATCH")}>Reject</button>
-                  </div>
-                )}
+                <div className="st-actions">
+                  {v.status === "PENDING" && (
+                    <>
+                      {!blockedIds.has(v.requester.id) && (
+                        <button type="button" className="st-approve" onClick={() => visits.act(`/visits/${v.id}/accept`, "PATCH")}>Accept</button>
+                      )}
+                      <button type="button" className="st-reject" onClick={() => visits.act(`/visits/${v.id}/reject`, "PATCH")}>Reject</button>
+                    </>
+                  )}
+                  <button type="button" className="st-reject" onClick={() => toggleBlock(v.requester)}>
+                    {blockedIds.has(v.requester.id) ? "Unblock" : "Block"}
+                  </button>
+                </div>
               </div>
             </div>
           ))}
